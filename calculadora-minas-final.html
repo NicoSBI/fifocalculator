@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora Minas WH Australia</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+const { useState, useEffect } = React;
+
+// Icons
+const HardHat = ({ className }) => (<svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14zm-4 6v-7.5l4-2.222" /></svg>);
+const Plus = ({ className }) => (<svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>);
+const Trash2 = ({ className }) => (<svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>);
+const CheckCircle = ({ className }) => (<svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>);
+const AlertCircle = ({ className }) => (<svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>);
+const ChevronDown = ({ className }) => (<svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>);
+const ChevronUp = ({ className }) => (<svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" /></svg>);
+const Calendar = ({ className }) => (<svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>);
+
+function App() {
+  const [extensionType, setExtensionType] = useState('first');
+  const [miningJobs, setMiningJobs] = useState([]);
+  const [expandedJob, setExpandedJob] = useState(null);
+  const [calculatedJobs, setCalculatedJobs] = useState({});
+  const [infoExpanded, setInfoExpanded] = useState(false);
+  const [newJob, setNewJob] = useState({ mineName: '', startDate: '', endDate: '' });
+
+  useEffect(() => {
+    const savedJobs = localStorage.getItem('mining-jobs-v2');
+    const savedExtension = localStorage.getItem('extension-type');
+    if (savedJobs) setMiningJobs(JSON.parse(savedJobs));
+    if (savedExtension) setExtensionType(savedExtension);
+  }, []);
+
+  const saveMiningJobs = (jobs) => {
+    setMiningJobs(jobs);
+    localStorage.setItem('mining-jobs-v2', JSON.stringify(jobs));
+  };
+
+  const saveExtensionType = (type) => {
+    setExtensionType(type);
+    localStorage.setItem('extension-type', type);
+  };
+
+  const generateWeeks = (startDate, endDate) => {
+    const weeks = [];
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    const firstMonday = new Date(start);
+    const dayOfWeek = start.getDay();
+    const daysToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+    firstMonday.setDate(start.getDate() - daysToMonday);
+    let currentWeekStart = new Date(firstMonday);
+    let weekNumber = 1;
+    while (currentWeekStart <= end) {
+      const weekEnd = new Date(currentWeekStart);
+      weekEnd.setDate(weekEnd.getDate() + 6);
+      weeks.push({ id: `week-${weekNumber}`, weekNumber, startDate: new Date(currentWeekStart), endDate: new Date(weekEnd), hours: 0 });
+      currentWeekStart.setDate(currentWeekStart.getDate() + 7);
+      weekNumber++;
+    }
+    return weeks;
+  };
+
+  const calculateDaysBasic = (hours) => {
+    if (hours >= 35) return 7;
+    else if (hours > 0) return Math.floor(hours / 5);
+    return 0;
+  };
+
+  const calculateDaysWithLogic = (weeks) => {
+    return weeks.map((week, index) => {
+      const basicDays = calculateDaysBasic(week.hours);
+      if (basicDays < 7 && index > 0) {
+        const previousWeek = weeks[index - 1];
+        if (previousWeek.hours >= 70) {
+          return { ...week, calculatedDays: 7, isOffWeek: true };
+        }
+      }
+      return { ...week, calculatedDays: basicDays, isOffWeek: false };
+    });
+  };
+
+  const addMiningJob = () => {
+    if (newJob.mineName && newJob.startDate && newJob.endDate) {
+      const weeks = generateWeeks(newJob.startDate, newJob.endDate);
+      const job = { ...newJob, weeks, id: Date.now() };
+      saveMiningJobs([...miningJobs, job]);
+      setNewJob({ mineName: '', startDate: '', endDate: '' });
+      setExpandedJob(job.id);
+    }
+  };
+
+  const deleteJob = (id) => {
+    saveMiningJobs(miningJobs.filter(j => j.id !== id));
+    if (expandedJob === id) setExpandedJob(null);
+  };
+
+  const updateWeekHours = (jobId, weekId, hours) => {
+    const updatedJobs = miningJobs.map(job => {
+      if (job.id === jobId) {
+        return { ...job, weeks: job.weeks.map(week => week.id === weekId ? { ...week, hours: parseFloat(hours) || 0 } : week) };
+      }
+      return job;
+    });
+    saveMiningJobs(updatedJobs);
+    const newCalculated = { ...calculatedJobs };
+    delete newCalculated[jobId];
+    setCalculatedJobs(newCalculated);
+  };
+
+  const calculateJob = (jobId) => {
+    const job = miningJobs.find(j => j.id === jobId);
+    if (!job) return;
+    const calculatedWeeks = calculateDaysWithLogic(job.weeks);
+    const totalHours = calculatedWeeks.reduce((sum, week) => sum + week.hours, 0);
+    const totalDays = calculatedWeeks.reduce((sum, week) => sum + week.calculatedDays, 0);
+    setCalculatedJobs({ ...calculatedJobs, [jobId]: { weeks: calculatedWeeks, totalHours, totalDays } });
+  };
+
+  const getJobTotals = (job) => {
+    if (calculatedJobs[job.id]) {
+      return { totalHours: calculatedJobs[job.id].totalHours, totalDays: calculatedJobs[job.id].totalDays, isCalculated: true };
+    }
+    const totalHours = job.weeks.reduce((sum, week) => sum + week.hours, 0);
+    const totalDays = job.weeks.reduce((sum, week) => sum + calculateDaysBasic(week.hours), 0);
+    return { totalHours, totalDays, isCalculated: false };
+  };
+
+  const totalHours = miningJobs.reduce((sum, job) => sum + getJobTotals(job).totalHours, 0);
+  const totalDays = miningJobs.reduce((sum, job) => sum + getJobTotals(job).totalDays, 0);
+  const daysNeeded = extensionType === 'first' ? 88 : 179;
+  const daysRemaining = Math.max(0, daysNeeded - totalDays);
+  const isEligible = totalDays >= daysNeeded;
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-700 via-slate-800 to-slate-900 p-4 md:p-8">
+      <div className="max-w-7xl mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-9">
+            <div className="bg-white rounded-2xl shadow-2xl p-6 md:p-8">
+              <div className="flex items-center gap-3 mb-6">
+                <HardHat className="w-8 h-8 text-orange-600" />
+                <h1 className="text-3xl font-bold text-gray-800">Calculadora Minas - WH Australia</h1>
+              </div>
+
+              <div className="mb-6 p-4 bg-gray-100 border-2 border-dashed border-gray-300 rounded-lg text-center">
+                <p className="text-sm text-gray-500">📢 Espacio publicitario - Banner superior</p>
+                <p className="text-xs text-gray-400">728x90px o responsive</p>
+              </div>
+
+              <div className="mb-8 p-4 bg-gradient-to-r from-indigo-50 to-purple-50 rounded-xl border-2 border-indigo-200">
+                <label className="block text-sm font-bold text-gray-700 mb-3">¿Para qué extensión estás trabajando?</label>
+                <div className="grid md:grid-cols-2 gap-3">
+                  <button onClick={() => saveExtensionType('first')} className={`p-4 rounded-lg font-semibold transition-all ${extensionType === 'first' ? 'bg-indigo-600 text-white shadow-lg scale-105' : 'bg-white text-gray-700 hover:bg-indigo-50 border-2 border-indigo-200'}`}>
+                    <div className="text-lg">Primera extensión</div>
+                    <div className="text-sm opacity-90">88 días necesarios</div>
+                  </button>
+                  <button onClick={() => saveExtensionType('second')} className={`p-4 rounded-lg font-semibold transition-all ${extensionType === 'second' ? 'bg-purple-600 text-white shadow-lg scale-105' : 'bg-white text-gray-700 hover:bg-purple-50 border-2 border-purple-200'}`}>
+                    <div className="text-lg">Segunda extensión</div>
+                    <div className="text-sm opacity-90">179 días necesarios</div>
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid md:grid-cols-4 gap-4 mb-8">
+                <div className="bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl p-5 text-white">
+                  <div className="text-sm opacity-90 mb-1">Horas totales</div>
+                  <div className="text-3xl font-bold">{Math.round(totalHours).toLocaleString()}</div>
+                  <div className="text-xs opacity-75 mt-1">hrs trabajadas</div>
+                </div>
+                <div className="bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl p-5 text-white">
+                  <div className="text-sm opacity-90 mb-1">Días contados</div>
+                  <div className="text-3xl font-bold">{Math.round(totalDays)}</div>
+                  <div className="text-xs opacity-75 mt-1">días para visa</div>
+                </div>
+                <div className={`rounded-xl p-5 text-white ${isEligible ? 'bg-gradient-to-br from-green-500 to-green-600' : 'bg-gradient-to-br from-amber-500 to-amber-600'}`}>
+                  <div className="text-sm opacity-90 mb-1">Días restantes</div>
+                  <div className="text-3xl font-bold">{Math.round(daysRemaining)}</div>
+                  <div className="text-xs opacity-75 mt-1">hasta {daysNeeded} días</div>
+                </div>
+                <div className={`rounded-xl p-5 text-white ${isEligible ? 'bg-gradient-to-br from-green-500 to-green-600' : 'bg-gradient-to-br from-gray-500 to-gray-600'}`}>
+                  <div className="text-sm opacity-90 mb-1">Estado</div>
+                  <div className="text-lg font-semibold flex items-center gap-2">
+                    {isEligible ? <><CheckCircle className="w-6 h-6" />¡Elegible!</> : <><AlertCircle className="w-6 h-6" />En progreso</>}
+                  </div>
+                </div>
+              </div>
+
+              <div className="mb-8">
+                <div className="flex justify-between text-sm text-gray-600 mb-2">
+                  <span className="font-medium">Progreso hacia {extensionType === 'first' ? 'segunda' : 'tercera'} visa</span>
+                  <span className="font-bold">{Math.round((totalDays / daysNeeded) * 100)}%</span>
+                </div>
+                <div className="w-full bg-gray-200 rounded-full h-4 overflow-hidden">
+                  <div className={`h-full transition-all duration-500 ${isEligible ? 'bg-green-500' : 'bg-orange-500'}`} style={{width: `${Math.min((totalDays / daysNeeded) * 100, 100)}%`}} />
+                </div>
+              </div>
+
+              <div className="bg-gradient-to-br from-slate-50 to-slate-100 rounded-xl p-6 mb-6 border-2 border-slate-200">
+                <h2 className="text-xl font-bold text-gray-800 mb-4">Agregar trabajo en mina</h2>
+                <div className="grid md:grid-cols-3 gap-4 mb-4">
+                  <div className="md:col-span-3">
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Nombre de la mina/empresa</label>
+                    <input type="text" placeholder="Ej: Roy Hill, BHP, Fortescue..." value={newJob.mineName} onChange={(e) => setNewJob({...newJob, mineName: e.target.value})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Fecha inicio del contrato</label>
+                    <input type="date" value={newJob.startDate} onChange={(e) => setNewJob({...newJob, startDate: e.target.value})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Fecha fin del contrato</label>
+                    <input type="date" value={newJob.endDate} onChange={(e) => setNewJob({...newJob, endDate: e.target.value})} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent" />
+                  </div>
+                  <div>
+                    <button onClick={addMiningJob} disabled={!newJob.mineName || !newJob.startDate || !newJob.endDate} className="w-full h-full flex items-center justify-center gap-2 bg-orange-600 hover:bg-orange-700 disabled:bg-gray-400 text-white px-6 py-3 rounded-lg font-semibold transition-colors shadow-md">
+                      <Plus className="w-5 h-5" />Crear trabajo
+                    </button>
+                  </div>
+                </div>
+                <p className="text-xs text-gray-600 mt-2"><Calendar className="w-3 h-3 inline mr-1" />Se generarán automáticamente todas las semanas del período</p>
+              </div>
+
+              {miningJobs.length > 0 && (
+                <div>
+                  <h2 className="text-xl font-bold text-gray-800 mb-4">Trabajos en minas</h2>
+                  <div className="space-y-4">
+                    {miningJobs.map((job) => {
+                      const { totalHours: jobHours, totalDays: jobDays } = getJobTotals(job);
+                      const isExpanded = expandedJob === job.id;
+                      return (
+                        <div key={job.id} className="bg-white border-2 border-slate-200 rounded-lg overflow-hidden">
+                          <div className="p-5 bg-gradient-to-r from-slate-50 to-slate-100">
+                            <div className="flex justify-between items-start mb-3">
+                              <div className="flex-1">
+                                <h3 className="font-bold text-xl text-gray-800 flex items-center gap-2">
+                                  <HardHat className="w-6 h-6 text-orange-600" />{job.mineName}
+                                </h3>
+                                <p className="text-sm text-gray-600 mt-1">{new Date(job.startDate).toLocaleDateString('es-ES')} - {new Date(job.endDate).toLocaleDateString('es-ES')}</p>
+                                <p className="text-xs text-gray-500 mt-1">{job.weeks.length} semanas totales</p>
+                              </div>
+                              <div className="flex gap-2">
+                                <button onClick={() => setExpandedJob(isExpanded ? null : job.id)} className="text-slate-600 hover:text-slate-800 p-2 hover:bg-slate-200 rounded-lg transition-colors">
+                                  {isExpanded ? <ChevronUp className="w-6 h-6" /> : <ChevronDown className="w-6 h-6" />}
+                                </button>
+                                <button onClick={() => deleteJob(job.id)} className="text-red-500 hover:text-red-700 p-2 hover:bg-red-50 rounded-lg transition-colors">
+                                  <Trash2 className="w-5 h-5" />
+                                </button>
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-3 mt-4 pt-4 border-t border-slate-300">
+                              <div className="text-center bg-white rounded-lg p-3">
+                                <div className="text-xs text-gray-500 mb-1">Horas totales</div>
+                                <div className="text-2xl font-bold text-orange-600">{Math.round(jobHours)}</div>
+                              </div>
+                              <div className="text-center bg-white rounded-lg p-3">
+                                <div className="text-xs text-gray-500 mb-1">Días contados</div>
+                                <div className="text-2xl font-bold text-green-600">{Math.round(jobDays)}</div>
+                              </div>
+                            </div>
+                          </div>
+                          {isExpanded && (
+                            <div className="p-5 bg-white border-t-2 border-slate-200">
+                              <div className="flex justify-between items-center mb-3">
+                                <h4 className="font-semibold text-gray-700">Ingresa las horas por semana:</h4>
+                                <button onClick={() => calculateJob(job.id)} className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-semibold transition-colors shadow-md">
+                                  <CheckCircle className="w-4 h-4" />Calcular
+                                </button>
+                              </div>
+                              <div className="space-y-2 max-h-[600px] overflow-y-auto">
+                                {(calculatedJobs[job.id]?.weeks || job.weeks).map((week, index) => {
+                                  const isCalculated = !!calculatedJobs[job.id];
+                                  const displayWeek = isCalculated ? calculatedJobs[job.id].weeks[index] : week;
+                                  const days = isCalculated ? displayWeek.calculatedDays : calculateDaysBasic(week.hours);
+                                  const isOffWeek = displayWeek.isOffWeek || false;
+                                  return (
+                                    <div key={week.id} className={`grid grid-cols-12 gap-3 items-center p-3 rounded-lg transition-colors ${isOffWeek ? 'bg-green-50 border-2 border-green-300' : 'bg-slate-50 hover:bg-slate-100'}`}>
+                                      <div className="col-span-1 text-center"><div className="text-xs text-gray-500">S{week.weekNumber}</div></div>
+                                      <div className="col-span-5 text-sm text-gray-700">{week.startDate.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })} - {week.endDate.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })}{isOffWeek && <span className="ml-2 text-xs text-green-700 font-bold">(OFF)</span>}</div>
+                                      <div className="col-span-3"><input type="number" step="0.5" placeholder="0" value={week.hours || ''} onChange={(e) => updateWeekHours(job.id, week.id, e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent text-center" /></div>
+                                      <div className="col-span-3 text-center"><div className={`inline-block px-3 py-1 rounded-full text-sm font-semibold ${days >= 7 ? 'bg-green-100 text-green-700' : days > 0 ? 'bg-yellow-100 text-yellow-700' : 'bg-gray-100 text-gray-500'}`}>{days > 0 ? `${days} días` : '0 días'}</div></div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                              {calculatedJobs[job.id] && (
+                                <div className="mt-4 p-4 bg-green-50 border-2 border-green-300 rounded-lg">
+                                  <div className="flex items-center gap-2 text-green-800 font-semibold mb-2"><CheckCircle className="w-5 h-5" />Resultado del cálculo:</div>
+                                  <div className="grid grid-cols-2 gap-4">
+                                    <div><div className="text-sm text-green-700">Total de horas:</div><div className="text-2xl font-bold text-green-800">{Math.round(calculatedJobs[job.id].totalHours)} hrs</div></div>
+                                    <div><div className="text-sm text-green-700">Total de días contados:</div><div className="text-2xl font-bold text-green-800">{calculatedJobs[job.id].totalDays} días</div></div>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="mt-6 p-4 bg-gray-100 border-2 border-dashed border-gray-300 rounded-lg text-center">
+                <p className="text-sm text-gray-500">📢 Espacio publicitario - Rectángulo medio</p>
+                <p className="text-xs text-gray-400">300x250px</p>
+              </div>
+
+              <div className="mt-8 border border-orange-200 rounded-lg overflow-hidden">
+                <button onClick={() => setInfoExpanded(!infoExpanded)} className="w-full p-4 bg-orange-50 hover:bg-orange-100 transition-colors flex items-center justify-between">
+                  <div className="flex items-center gap-2"><AlertCircle className="w-5 h-5 text-orange-600" /><span className="font-semibold text-orange-900">Cómo funciona el cálculo</span></div>
+                  {infoExpanded ? <ChevronUp className="w-5 h-5 text-orange-600" /> : <ChevronDown className="w-5 h-5 text-orange-600" />}
+                </button>
+                {infoExpanded && (
+                  <div className="p-4 bg-orange-50 border-t border-orange-200">
+                    <ul className="list-disc list-inside space-y-2 text-sm text-orange-800">
+                      <li><strong>≥35 horas/semana:</strong> Cuenta como 7 días completos</li>
+                      <li><strong>&lt;35 horas/semana:</strong> Se calcula como horas ÷ 5 (redondeado hacia abajo)</li>
+                      <li><strong>Semanas OFF:</strong> Si la semana anterior tuvo ≥70 horas, la siguiente semana cuenta como 7 días</li>
+                      <li><strong>Primera extensión:</strong> 88 días para 2da visa</li>
+                      <li><strong>Segunda extensión:</strong> 179 días para 3ra visa</li>
+                      <li>Presiona "Calcular" para aplicar la lógica de semanas off</li>
+                      <li>Guarda tus payslips como comprobante oficial</li>
+                    </ul>
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-6 p-4 bg-gray-100 border-2 border-dashed border-gray-300 rounded-lg text-center">
+                <p className="text-sm text-gray-500">📢 Espacio publicitario - Banner inferior</p>
+                <p className="text-xs text-gray-400">728x90px o responsive</p>
+              </div>
+
+            </div>
+          </div>
+
+          <div className="hidden lg:block lg:col-span-3">
+            <div className="sticky top-8 space-y-6">
+              <div className="bg-white rounded-lg shadow-lg p-4 border-2 border-dashed border-gray-300 text-center">
+                <p className="text-sm text-gray-500 mb-2">📢 Publicidad lateral</p>
+                <p className="text-xs text-gray-400">300x600px</p>
+                <p className="text-xs text-gray-400 mt-2">(Half Page)</p>
+              </div>
+              <div className="bg-white rounded-lg shadow-lg p-4 border-2 border-dashed border-gray-300 text-center">
+                <p className="text-sm text-gray-500 mb-2">📢 Publicidad lateral</p>
+                <p className="text-xs text-gray-400">300x250px</p>
+                <p className="text-xs text-gray-400 mt-2">(Rectangle)</p>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
